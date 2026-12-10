@@ -4,6 +4,7 @@ import requests
 from tests.doublures import FauxRequests, reponse_http
 from veille.collecte import france_travail as ft
 from veille.collecte import la_bonne_alternance as lba
+from veille.collecte import lesjeudis as lj
 from veille.collecte.sources_scraping import SOURCES_TEMPLATES, generer_sources_scraping
 
 
@@ -148,6 +149,38 @@ def test_recuperer_lba_filtre_le_remote_et_deduplique(monkeypatch, capsys):
     assert "HTTP 403" in sortie and "panne" in sortie
     assert "locale) : 3 offre(s) reçue(s), 2 conservée(s)" in sortie
     assert "nationale) : 3 offre(s) reçue(s), 3 conservée(s)" in sortie
+
+
+def test_generer_recherches_lesjeudis():
+    recherches = lj.generer_recherches_lesjeudis(["DevOps", "SecOps"])
+    assert len(recherches) == 4
+    assert recherches[0] == ("LesJeudis Alternance - DevOps", "DevOps", lj.EMPLOYMENT_TYPE_ALTERNANCE, "alternance")
+    assert recherches[1] == ("LesJeudis Stage - DevOps", "DevOps", lj.EMPLOYMENT_TYPE_STAGE, "stage")
+    assert recherches[3] == ("LesJeudis Stage - SecOps", "SecOps", lj.EMPLOYMENT_TYPE_STAGE, "stage")
+
+
+def test_recuperer_offres_lesjeudis_deduplique_et_tolere_les_erreurs(monkeypatch, capsys):
+    faux_get = FauxRequests([
+        reponse_http(200, {"data": [{"id": "1", "title": "DevOps"}, {"id": "2", "title": "SecOps"}]}),
+        reponse_http(500),
+        requests.Timeout("trop long"),
+    ])
+    monkeypatch.setattr(lj.requests, "get", faux_get)
+
+    recherches = [
+        ("LesJeudis Alternance - DevOps", "DevOps", lj.EMPLOYMENT_TYPE_ALTERNANCE, "alternance"),
+        ("LesJeudis Stage - DevOps", "DevOps", lj.EMPLOYMENT_TYPE_STAGE, "stage"),
+        ("LesJeudis Stage - X", "X", lj.EMPLOYMENT_TYPE_STAGE, "stage"),
+    ]
+    offres = lj.recuperer_offres_lesjeudis(recherches)
+
+    assert [offre["id"] for offre in offres] == ["1", "2"]
+    assert offres[0]["_type_offre"] == "alternance"
+    assert faux_get.appels[0][0] == lj.URL_API
+    assert faux_get.appels[0][1]["params"] == {
+        "keywords": "DevOps", "employment_type": lj.EMPLOYMENT_TYPE_ALTERNANCE, "page": 1, "per_page": 30,
+    }
+    assert "trop long" in capsys.readouterr().out
 
 
 def test_generer_sources_scraping():

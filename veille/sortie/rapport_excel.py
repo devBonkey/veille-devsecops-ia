@@ -6,8 +6,8 @@ import pandas as pd
 from ..core.config import CHEMIN_ARCHIVAGE, FICHIER_EXCEL, FICHIER_RAPPORT, GROUPE_ID
 from ..core.constantes import (
     COL_A_DECOUVRIR, COL_AJUSTEMENT, COL_CV_ATS, COL_CV_DESIGN, COL_DATE, COL_ENTREPRISE, COL_LETTRE, COL_LIEN,
-    COL_LINKEDIN, COL_NOTES, COL_POINTS_FORTS, COL_SCORE, COL_SCORE_INITIAL, COL_STATUT, COL_TITRE, COL_VERDICT,
-    COLONNES_RENOMMEES, CV_PAR_GROUPE, MODELE_IA, MODELE_IA_VALIDATION, NOM_FEUILLE, SEUIL_CANDIDATURE,
+    COL_LINKEDIN, COL_NOTES, COL_POINTS_FORTS, COL_SCORE, COL_SCORE_INITIAL, COL_STATUT, COL_TITRE, COL_TYPE_OFFRE,
+    COL_VERDICT, COLONNES_RENOMMEES, CV_PAR_GROUPE, MODELE_IA, MODELE_IA_VALIDATION, NOM_FEUILLE, SEUIL_CANDIDATURE,
 )
 from ..core.filtres import filtre_ecole_concurrente, filtre_secteur_public
 from ..core.utils import normaliser_champ
@@ -91,12 +91,41 @@ def ecrire_excel(df, chemin, seuil=SEUIL_CANDIDATURE):
         appliquer_style_suivi(writer.sheets[NOM_FEUILLE], df, seuil)
 
 
-def generer_excel(offres_triees):
-    print("📊 Mise à jour du fichier Excel...")
+def ligne_excel_lesjeudis(ligne_brute, date_ajout):
+    return {
+        COL_DATE: date_ajout,
+        COL_TYPE_OFFRE: ligne_brute["type_offre"],
+        COL_ENTREPRISE: ligne_brute["entreprise"],
+        COL_TITRE: ligne_brute["titre"],
+        COL_LIEN: ligne_brute["lien"],
+    }
+
+
+def generer_excel_lesjeudis(lignes_brutes, chemin):
+    print(f"📊 Mise à jour du fichier Excel LesJeudis ({chemin})...")
+    date_ajout = datetime.now().strftime("%d/%m/%Y")
+    df_nouveau = pd.DataFrame([ligne_excel_lesjeudis(ligne, date_ajout) for ligne in lignes_brutes])
+    df_ancien = charger_excel_existant(chemin)
+
+    if not df_nouveau.empty and not df_ancien.empty and COL_LIEN in df_ancien.columns:
+        df_nouveau = df_nouveau[~df_nouveau[COL_LIEN].isin(df_ancien[COL_LIEN].values)]
+
+    morceaux = [df for df in (df_ancien, df_nouveau) if not df.empty]
+    df_final = pd.concat(morceaux, ignore_index=True) if morceaux else pd.DataFrame()
+    if df_final.empty:
+        print("⚠️ Aucune offre LesJeudis à écrire aujourd'hui.")
+        return
+    ecrire_excel(df_final, chemin)
+    print(f"✅ Excel LesJeudis mis à jour : {len(df_nouveau)} nouvelle(s) offre(s), {len(df_final)} au total.")
+
+
+def generer_excel(offres_triees, chemin=None):
+    chemin = FICHIER_EXCEL if chemin is None else chemin
+    print(f"📊 Mise à jour du fichier Excel ({chemin})...")
     cv_groupe = CV_PAR_GROUPE.get(GROUPE_ID, {})
     date_ajout = datetime.now().strftime("%d/%m/%Y")
     df_nouveau = pd.DataFrame([ligne_excel(contenu, cv_groupe, date_ajout) for _, contenu in offres_triees])
-    df_ancien = charger_excel_existant(FICHIER_EXCEL)
+    df_ancien = charger_excel_existant(chemin)
 
     if not df_nouveau.empty and not df_ancien.empty and COL_LIEN in df_ancien.columns:
         df_nouveau = df_nouveau[~df_nouveau[COL_LIEN].isin(df_ancien[COL_LIEN].values)]
@@ -106,5 +135,5 @@ def generer_excel(offres_triees):
     if df_final.empty:
         print("⚠️ Aucune donnée à écrire dans l'Excel aujourd'hui.")
         return
-    ecrire_excel(df_final, FICHIER_EXCEL)
+    ecrire_excel(df_final, chemin)
     print(f"✅ Excel mis à jour : {len(df_nouveau)} nouvelle(s) offre(s), {len(df_final)} au total.")

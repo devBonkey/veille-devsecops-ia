@@ -35,6 +35,34 @@ def test_offres_france_travail(monkeypatch):
     assert offres[2].url == "" and offres[2].texte_ia == ""
 
 
+def test_offres_france_travail_stage(monkeypatch):
+    brutes = [
+        {
+            "description": "Stage DevOps",
+            "entreprise": {"nom": " ACME "},
+            "lieuTravail": {"codePostal": "54000", "libelle": "54 - NANCY"},
+            "origineOffre": {"urlOrigine": "https://ft/1"},
+        },
+    ]
+    recherches_recues = []
+    monkeypatch.setattr(main, "recuperer_offres_france_travail", lambda recherches: brutes)
+    monkeypatch.setattr(main, "generer_recherches_ft_stage", lambda mots: recherches_recues.append(list(mots)) or [])
+
+    offres = list(main.offres_france_travail_stage())
+
+    assert offres[0] == OffreCandidate(
+        source="France Travail - Stage",
+        url="https://ft/1",
+        texte_ia="Stage DevOps",
+        texte_verif="Stage DevOps 54 - NANCY ACME",
+        nom_entreprise="ACME",
+        logistique_validee=True,
+        verifier_contrat=True,
+        type_offre="stage",
+    )
+    assert recherches_recues == [main.MOTS_CLES_FT_PAR_GROUPE.get(main.GROUPE_ID, main.MOTS_CLES)]
+
+
 def test_offres_la_bonne_alternance(monkeypatch):
     brutes = [
         {
@@ -56,6 +84,32 @@ def test_offres_la_bonne_alternance(monkeypatch):
     assert offres[0].source == "La Bonne Alternance"
     assert offres[1].nom_entreprise == "GLOBEX SAS" and offres[1].logistique_validee is False and offres[1].url == ""
     assert offres[2].nom_entreprise == "Initech"
+
+
+def test_offres_lesjeudis_brutes_filtre_ecole_et_secteur_public(monkeypatch):
+    brutes = [
+        {
+            "id": "1", "title": "Stage DevOps", "description": "Chez ACME", "slug": "stage-devops-abc",
+            "organization": {"name": " ACME "}, "_type_offre": "stage",
+        },
+        {
+            "id": "2", "title": "Alternance DevOps", "description": "Formation avec le CESI", "slug": "alt-devops-def",
+            "organization": {"name": "CESI"}, "_type_offre": "alternance",
+        },
+        {
+            "id": "3", "title": "Stage SecOps", "description": "Ministère de la Défense", "slug": "stage-secops-ghi",
+            "organization": {"name": "Armée de Terre"}, "_type_offre": "stage",
+        },
+        {"id": "4", "title": "Sans lien", "description": "", "organization": {}, "_type_offre": "stage", "slug": ""},
+    ]
+    monkeypatch.setattr(main, "recuperer_offres_lesjeudis", lambda recherches: brutes)
+
+    lignes = main.offres_lesjeudis_brutes()
+
+    assert lignes == [{
+        "type_offre": "stage", "entreprise": "ACME", "titre": "Stage DevOps",
+        "lien": "https://lesjeudis.com/offers/stage-devops-abc",
+    }]
 
 
 class FauxNavigateur:
@@ -146,8 +200,10 @@ class FauxPipeline:
     def consommer(self, nom_source, offres):
         self.consommations.append((nom_source, list(offres)))
 
-    def offres_triees(self):
-        return [("DevSecOps - ACME", {"donnees_ia": {}, "liens": ["https://a"]})]
+    def offres_triees(self, type_offre=None):
+        if type_offre == "stage":
+            return []
+        return [("DevSecOps - ACME", {"donnees_ia": {}, "liens": ["https://a"], "type_offre": "alternance"})]
 
 
 @pytest.fixture
@@ -159,22 +215,30 @@ def execution_simulee(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "ecrire_historique", lambda historique: journal.append(("historique", dict(historique))))
     monkeypatch.setattr(main, "offres_france_travail", lambda: iter([OffreCandidate(source="FT", url="https://ft", texte_ia="x")]))
     monkeypatch.setattr(main, "offres_la_bonne_alternance", lambda: iter([]))
+    monkeypatch.setattr(main, "offres_france_travail_stage", lambda: iter([]))
+    monkeypatch.setattr(main, "offres_lesjeudis_brutes", lambda: [])
     monkeypatch.setattr(main, "generer_rapport_markdown", lambda offres: journal.append(("markdown", len(offres))))
-    monkeypatch.setattr(main, "generer_excel", lambda offres: journal.append(("excel", len(offres))))
+    monkeypatch.setattr(main, "generer_excel", lambda offres, chemin=None: journal.append(("excel", len(offres))))
+    monkeypatch.setattr(main, "generer_excel_lesjeudis", lambda lignes, chemin: journal.append(("excel_lesjeudis", len(lignes))))
     monkeypatch.setattr(main, "Pipeline", FauxPipeline)
     FauxPipeline.instances.clear()
     return journal
 
 
 def test_executer_enchaine_les_etapes(execution_simulee, monkeypatch, capsys):
-    monkeypatch.setattr(main, "offres_scraping", lambda historique, bilan=None: iter([]))
+    monkeypatch.setattr(main, "offres_scraping", lambda historique, bilan=None, sources=None, type_offre="alternance": iter([]))
 
     main.executer()
 
     pipeline = FauxPipeline.instances[0]
-    assert [nom for nom, _ in pipeline.consommations] == ["France Travail", "La Bonne Alternance", "scraping"]
+    assert [nom for nom, _ in pipeline.consommations] == [
+        "France Travail", "La Bonne Alternance", "scraping", "France Travail - Stage", "scraping stage",
+    ]
     assert pipeline.consommations[0][1][0].url == "https://ft"
-    assert execution_simulee == ["feedback", ("historique", {"https://vu": "2026-09-01"}), ("markdown", 1), ("excel", 1)]
+    assert execution_simulee == [
+        "feedback", ("historique", {"https://vu": "2026-09-01"}), ("markdown", 1), ("excel", 1), ("excel", 0),
+        ("excel_lesjeudis", 0),
+    ]
     sortie = capsys.readouterr().out
     assert "3 analyse(s) IA" in sortie and "1 offre(s) retenue(s)" in sortie and "2 écartée(s)" in sortie
     assert "Entonnoir du run" in sortie
@@ -185,7 +249,7 @@ def test_executer_enchaine_les_etapes(execution_simulee, monkeypatch, capsys):
 
 
 def test_executer_sauvegarde_meme_si_une_source_plante(execution_simulee, monkeypatch):
-    def scraping_casse(historique, bilan=None):
+    def scraping_casse(historique, bilan=None, sources=None, type_offre="alternance"):
         raise RuntimeError("Chromium introuvable")
         yield
 

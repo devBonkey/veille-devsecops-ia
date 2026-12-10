@@ -67,6 +67,15 @@ def test_lire_excels_ignore_le_master_et_les_fichiers_illisibles(tmp_path, capsy
     assert "Fichier ignoré" in capsys.readouterr().out
 
 
+def test_lire_excels_avec_motif_stage_ignore_les_fichiers_alternance(tmp_path):
+    _ecrire(tmp_path / "suivi_candidatures_secu.xlsx", [{COL_LIEN: "https://alternance"}])
+    _ecrire(tmp_path / "suivi_stages_secu.xlsx", [{COL_LIEN: "https://stage"}])
+
+    dfs = lire_excels(str(tmp_path), "suivi_stages_*.xlsx")
+
+    assert len(dfs) == 1 and list(dfs[0][COL_LIEN]) == ["https://stage"]
+
+
 def test_resumer_sans_score_et_fusion_vide():
     assert fusionner([]).empty
     assert resumer(pd.DataFrame([{COL_TITRE: "x"}])) == (1, "Aucune offre validée aujourd'hui")

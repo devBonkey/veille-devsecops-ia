@@ -6,14 +6,19 @@ import sys
 import pandas as pd
 
 from .bilan import resume_depuis_dict
-from .core.constantes import COL_ENTREPRISE, COL_LIEN, COL_SCORE, COL_TITRE, COLONNES_RENOMMEES, FICHIER_MASTER, NOM_FEUILLE, SEUIL_CANDIDATURE
+from .core.constantes import (
+    COL_ENTREPRISE, COL_LIEN, COL_SCORE, COL_TITRE, COLONNES_RENOMMEES, FICHIER_MASTER, FICHIER_MASTER_LESJEUDIS,
+    FICHIER_MASTER_STAGE, NOM_FEUILLE, SEUIL_CANDIDATURE,
+)
 from .core.utils import activer_console_utf8, extraire_note
 from .sortie.excel_style import appliquer_style_suivi
 
+FICHIERS_MASTER = (FICHIER_MASTER, FICHIER_MASTER_STAGE, FICHIER_MASTER_LESJEUDIS)
 
-def lire_excels(dossier):
-    fichiers = sorted(glob.glob(os.path.join(dossier, "**", "suivi_candidatures_*.xlsx"), recursive=True))
-    fichiers = [f for f in fichiers if os.path.basename(f) != FICHIER_MASTER]
+
+def lire_excels(dossier, motif="suivi_candidatures_*.xlsx"):
+    fichiers = sorted(glob.glob(os.path.join(dossier, "**", motif), recursive=True))
+    fichiers = [f for f in fichiers if os.path.basename(f) not in FICHIERS_MASTER]
     dfs = []
     for fichier in fichiers:
         try:
@@ -73,9 +78,10 @@ def main(argv=None):
     argv = sys.argv if argv is None else argv
     dossier = argv[1] if len(argv) > 1 else "resultats-bruts"
     destination = argv[2] if len(argv) > 2 else FICHIER_MASTER
+    motif = argv[3] if len(argv) > 3 else "suivi_candidatures_*.xlsx"
 
     bilan = resumer_bilans(dossier)
-    df = fusionner(lire_excels(dossier))
+    df = fusionner(lire_excels(dossier, motif))
     if df.empty:
         print("⚠️ Aucun Excel de groupe trouvé, Master non généré.")
         publier_sortie_github(0, "Fichier Master indisponible (voir logs du run)", bilan)

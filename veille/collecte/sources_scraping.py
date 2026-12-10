@@ -26,11 +26,32 @@ SOURCES_TEMPLATES = [
     },
 ]
 
+SOURCES_TEMPLATES_STAGE = [
+    {
+        "nom": "HelloWork Stage - Nancy & Alentours",
+        "url_template": "https://www.hellowork.com/fr-fr/emploi/recherche.html?k={mot}&l={loc}&ray=20&c=Stage&st=date",
+        "aimant_css": 'a[href*="/emplois/"]',
+        "domaine": "https://www.hellowork.com",
+    },
+    {
+        "nom": "HelloWork Stage - Full Remote",
+        "url_template": "https://www.hellowork.com/fr-fr/emploi/recherche.html?k={mot}&ray=all&mode_travail=full_remote&c=Stage&st=date",
+        "aimant_css": 'a[href*="/emplois/"]',
+        "domaine": "https://www.hellowork.com",
+    },
+    {
+        "nom": "HelloWork Stage - France entière",
+        "url_template": "https://www.hellowork.com/fr-fr/emploi/recherche.html?k={mot}&ray=all&c=Stage&st=date",
+        "aimant_css": 'a[href*="/emplois/"]',
+        "domaine": "https://www.hellowork.com",
+    },
+]
 
-def generer_sources_scraping(mots_cles, localisation):
+
+def generer_sources_scraping(mots_cles, localisation, templates=SOURCES_TEMPLATES):
     loc_encodee = urllib.parse.quote_plus(localisation)
     sources_finales = []
-    for template in SOURCES_TEMPLATES:
+    for template in templates:
         for mot in mots_cles:
             mot_pour_url = urllib.parse.quote_plus(mot)
             sources_finales.append({
@@ -44,3 +65,4 @@ def generer_sources_scraping(mots_cles, localisation):
 
 
 SOURCES_RECHERCHE = generer_sources_scraping(MOTS_CLES, LOCALISATION)
+SOURCES_RECHERCHE_STAGE = generer_sources_scraping(MOTS_CLES, LOCALISATION, SOURCES_TEMPLATES_STAGE)

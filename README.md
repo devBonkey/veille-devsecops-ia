@@ -14,6 +14,8 @@ Agent autonome qui automatise la recherche, le filtrage et l'évaluation techniq
 - 🔎 **Scraping HelloWork** (alternance, triées par date) — 3 recherches par mot-clé : Nancy & alentours (20 km), full remote, et France entière sans restriction de lieu. APEC a été retiré (page bloquée, timeout systématique). Indeed, Welcome to the Jungle et Choose Your Boss ont été retirés : les trois sont protégées par Cloudflare (blocage systématique pour les deux premiers ; blocage de session dès la 2e requête rapprochée, persistant même avec 10s de pause, pour le troisième) — voir historique Git pour le détail de chaque investigation
 - 🩺 **Diagnostic automatique des blocages de scraping** : capture d'écran (une par domaine et par run) en cas d'échec réellement anormal, uploadée en artefact CI (`debug_screenshots/`) — un simple "0 résultat" pour une recherche pointue n'est plus confondu avec un vrai blocage/site cassé
 - 🔑 **Mots-clés paramétrables** : liste centrale (`MOTS_CLES_COMPLETS`) couvrant SecOps, Cloud Security Engineer, DevSecOps, DevOps, SRE, Ingénieur Cloud, etc.
+- 🎒 **Collecte des offres de stage en parallèle de l'alternance** : France Travail (recherche par mot-clé + « stage », sans filtre `natureContrat` fiable côté API — le tri se fait par texte) et HelloWork (`c=Stage`, mêmes 3 recherches que l'alternance) sont aussi interrogés pour le stage ; La Bonne Alternance reste alternance-only par construction et n'est pas utilisée pour le stage. Chaque offre de stage est analysée par la même IA, avec le même quota partagé, puis écrite dans un **fichier Excel séparé** (`suivi_stages_<groupe>.xlsx`) pour ne jamais mélanger alternance et stage dans un même fichier
+- 📰 **LesJeudis (alternance + stage, sans analyse IA)** : API JSON publique découverte par inspection du trafic réseau du site (pas de clé requise, pas de scraping HTML) — recherche par mot-clé avec filtre serveur fiable sur le type de contrat (`employment_type`). Volontairement **sans passage par l'IA** (le site est généraliste, pas alternance/stage-only comme La Bonne Alternance, et y ajouter une analyse IA consommerait vite le quota Groq partagé) : les offres sont juste filtrées (anti-école, anti-secteur public) et listées brutes (entreprise, titre, lien) dans `suivi_lesjeudis_<groupe>.xlsx`
 
 ### Exécution parallèle (matrix GitHub Actions)
 - 🧩 Les mots-clés sont répartis en **4 groupes indépendants** (`secu`, `cloud-devops`, `infra-sre`, `dev`) qui tournent **en parallèle** sur 4 runners distincts
@@ -91,8 +93,12 @@ Agent autonome qui automatise la recherche, le filtrage et l'évaluation techniq
 ├── feedback_candidatures.json       # Retour réel des candidatures, VERSIONNÉ (voir Analyse IA)
 ├── historique_offres_<groupe>.json # Anti-doublons (14 jours), un par groupe — géré par le cache CI
 ├── memoire_ia_<groupe>/            # Mémoire vectorielle ChromaDB, une par groupe — géré par le cache CI
-├── suivi_candidatures_<groupe>.xlsx # Tableau de bord Excel par groupe — géré par le cache CI
-├── suivi_candidatures_MASTER.xlsx  # Tableau de bord fusionné (job "fusionner")
+├── suivi_candidatures_<groupe>.xlsx # Tableau de bord Excel (alternance) par groupe — géré par le cache CI
+├── suivi_candidatures_MASTER.xlsx  # Tableau de bord alternance fusionné (job "fusionner")
+├── suivi_stages_<groupe>.xlsx      # Tableau de bord Excel (stage) par groupe, fichier séparé — géré par le cache CI
+├── suivi_stages_MASTER.xlsx        # Tableau de bord stage fusionné (job "fusionner")
+├── suivi_lesjeudis_<groupe>.xlsx   # Offres LesJeudis brutes (sans IA) par groupe — géré par le cache CI
+├── suivi_lesjeudis_MASTER.xlsx     # Offres LesJeudis fusionnées (job "fusionner")
 ├── debug_screenshots/               # Captures de diagnostic sur blocage de scraping — artefact CI du run, non persistant
 └── Historique/
     └── AAAAMMJJ/
@@ -226,6 +232,8 @@ L'URL est normalisée comme dans le pipeline (donc identique à la clé utilisé
 
 ```bash
 python -m veille.fusion resultats-bruts suivi_candidatures_MASTER.xlsx
+python -m veille.fusion resultats-bruts suivi_stages_MASTER.xlsx "suivi_stages_*.xlsx"
+python -m veille.fusion resultats-bruts suivi_lesjeudis_MASTER.xlsx "suivi_lesjeudis_*.xlsx"
 ```
 
 ### Automatisation (GitHub Actions)
@@ -233,8 +241,8 @@ python -m veille.fusion resultats-bruts suivi_candidatures_MASTER.xlsx
 Le workflow `.github/workflows/veille.yml` :
 1. Lance d'abord les **tests unitaires** (workflow `tests.yml` réutilisé). S'ils échouent : un e-mail d'alerte part avec la sortie complète de `pytest` en pièce jointe, et **la veille du jour est bloquée** (groupes et fusion non exécutés)
 2. Lance les 4 groupes (`secu`, `cloud-devops`, `infra-sre`, `dev`) **en parallèle**, chacun avec son sous-ensemble de mots-clés
-3. Chaque groupe : applique le feedback réel connu, interroge France Travail + La Bonne Alternance + scrape les 2 plateformes, déduplique, filtre, analyse puis relecture via Groq, associe le CV recommandé, met à jour son Excel et son historique
-4. Une fois les 4 groupes terminés, le job `fusionner` télécharge leurs résultats et produit `suivi_candidatures_MASTER.xlsx` via `python -m veille.fusion` (même code de style Excel et même seuil que les groupes, plus de copie à synchroniser à la main)
+3. Chaque groupe : applique le feedback réel connu, interroge France Travail (alternance + stage) + La Bonne Alternance (alternance uniquement) + scrape HelloWork (alternance + stage) + interroge l'API LesJeudis (alternance + stage, sans IA), déduplique, filtre, analyse puis relecture via Groq pour les 3 premières sources, associe le CV recommandé, met à jour ses trois Excel (alternance, stage, LesJeudis brut) et son historique
+4. Une fois les 4 groupes terminés, le job `fusionner` télécharge leurs résultats et produit `suivi_candidatures_MASTER.xlsx`, `suivi_stages_MASTER.xlsx` **et** `suivi_lesjeudis_MASTER.xlsx` via `python -m veille.fusion` (même code de style Excel et même seuil que les groupes, plus de copie à synchroniser à la main)
 5. Un e-mail de fin de pipeline est envoyé avec le résumé et l'Excel Master en pièce jointe
 
 Déclenchement : automatique tous les jours (`cron`), ou manuel via l'onglet **Actions → Run workflow**. Après un correctif suite à une alerte de tests, ce lancement manuel permet de rattraper la veille du jour.
@@ -284,7 +292,11 @@ Ce que les tests ne peuvent pas détecter : un changement de HTML sur HelloWork 
 | Durée de mémoire anti-doublons | `JOURS_MEMOIRE` (`core/constantes.py`) | 14 jours |
 | Modèle étape 1 (dégrossissage) | `MODELE_IA` (`core/constantes.py`) | `openai/gpt-oss-120b` (Groq) |
 | Modèle étape 2 (relecture) | `MODELE_IA_VALIDATION` (`core/constantes.py`) | `qwen/qwen3.8-27b` (Groq) |
-| Fichier Excel | `FICHIER_EXCEL` (`core/config.py`) | `suivi_candidatures_<groupe>.xlsx` |
+| Fichier Excel (alternance) | `FICHIER_EXCEL` (`core/config.py`) | `suivi_candidatures_<groupe>.xlsx` |
+| Fichier Excel (stage) | `FICHIER_EXCEL_STAGE` (`core/config.py`) | `suivi_stages_<groupe>.xlsx` |
+| Terme de stage exigé | `MOTS_STAGE` (`core/filtres.py`) | stage, stagiaire |
+| Fichier Excel (LesJeudis, sans IA) | `FICHIER_EXCEL_LESJEUDIS` (`core/config.py`) | `suivi_lesjeudis_<groupe>.xlsx` |
+| Type de contrat LesJeudis (alternance/stage) | `EMPLOYMENT_TYPE_ALTERNANCE` / `EMPLOYMENT_TYPE_STAGE` (`collecte/lesjeudis.py`) | filtre fiable côté API (`employment_type`) |
 
 ## 🛠️ Stack technique
 
@@ -293,6 +305,7 @@ Ce que les tests ne peuvent pas détecter : un changement de HTML sur HelloWork 
 | **Python 3** | Langage principal |
 | **Requests + OAuth2** | API France Travail (token *client credentials*) |
 | **API La Bonne Alternance** | Agrégateur officiel d'offres d'apprentissage, par code ROME |
+| **API LesJeudis** | Offres alternance/stage tech, sans analyse IA |
 | **Playwright** (Chromium headless) | Scraping des plateformes dynamiques |
 | **Groq Cloud** — `openai/gpt-oss-120b` | Analyse IA initiale (rapide, sortie JSON forcée) |
 | **Groq Cloud** — `qwen/qwen3.8-27b` | Relecture critique et correction (modèle d'une autre famille) |

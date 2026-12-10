@@ -41,6 +41,16 @@ def generer_recherches_ft(mots_cles):
     return recherches
 
 
+def generer_recherches_ft_stage(mots_cles):
+    # Pas de code natureContrat fiable pour "stage" côté API : on cible via le mot-clé
+    # et c'est le filtre texte (filtre_type_stage) qui retranche ensuite ce qui n'est pas un stage.
+    recherches = []
+    for mot in mots_cles:
+        mot_encode = urllib.parse.quote_plus(f"{mot} stage")
+        recherches.append((f"Stage {mot} - France entière", f"motsCles={mot_encode}&range=0-149"))
+    return recherches
+
+
 def recuperer_offres_france_travail(recherches_ft):
     print("🌍 Interrogation de l'API France Travail...")
     if not FT_CLIENT_ID or FT_CLIENT_ID == "VOTRE_CLIENT_ID_ICI":

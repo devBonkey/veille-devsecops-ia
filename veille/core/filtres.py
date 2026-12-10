@@ -52,6 +52,7 @@ SIGNAUX_FULL_REMOTE = [
 ]
 
 MOTS_ALTERNANCE = ["alternance", "alternant", "apprenti", "contrat de professionnalisation", "contrat pro"]
+MOTS_STAGE = ["stage", "stagiaire"]
 
 SIGNAUX_SECTEUR_PUBLIC = [
     "fonctionnaire", "fonction publique", "collectivité territoriale", "collectivités territoriales",
@@ -96,6 +97,11 @@ def filtre_logistique(texte_brut):
 def filtre_type_contrat(texte_brut):
     texte = normaliser(texte_brut)
     return bool(texte) and _contient(texte, MOTS_ALTERNANCE)
+
+
+def filtre_type_stage(texte_brut):
+    texte = normaliser(texte_brut)
+    return bool(texte) and _contient(texte, MOTS_STAGE)
 
 
 def filtre_secteur_public(texte_brut):

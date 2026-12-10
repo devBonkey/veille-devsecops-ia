@@ -113,6 +113,8 @@ jobs:
             memoire_ia_${{ matrix.groupe_id }}
             historique_offres_${{ matrix.groupe_id }}.json
             suivi_candidatures_${{ matrix.groupe_id }}.xlsx
+            suivi_stages_${{ matrix.groupe_id }}.xlsx
+            suivi_lesjeudis_${{ matrix.groupe_id }}.xlsx
             Historique
           key: v2-etat-veille-${{ matrix.groupe_id }}-${{ github.run_id }}
           restore-keys: |
@@ -137,6 +139,8 @@ jobs:
             memoire_ia_${{ matrix.groupe_id }}
             historique_offres_${{ matrix.groupe_id }}.json
             suivi_candidatures_${{ matrix.groupe_id }}.xlsx
+            suivi_stages_${{ matrix.groupe_id }}.xlsx
+            suivi_lesjeudis_${{ matrix.groupe_id }}.xlsx
             Historique
           key: v2-etat-veille-${{ matrix.groupe_id }}-${{ github.run_id }}
 
@@ -147,6 +151,8 @@ jobs:
           name: veille-devsecops-${{ matrix.groupe_id }}-${{ github.run_id }}
           path: |
             suivi_candidatures_${{ matrix.groupe_id }}.xlsx
+            suivi_stages_${{ matrix.groupe_id }}.xlsx
+            suivi_lesjeudis_${{ matrix.groupe_id }}.xlsx
             bilan_run_${{ matrix.groupe_id }}.json
             Historique
             debug_screenshots
@@ -178,9 +184,17 @@ jobs:
       - name: Installer les dépendances de fusion
         run: pip install pandas openpyxl
 
-      - name: Fusionner les Excel des 3 groupes
+      - name: Fusionner les Excel alternance des 4 groupes
         id: stats
         run: python -m veille.fusion resultats-bruts suivi_candidatures_MASTER.xlsx
+
+      - name: Fusionner les Excel stage des 4 groupes
+        id: stats_stage
+        run: python -m veille.fusion resultats-bruts suivi_stages_MASTER.xlsx "suivi_stages_*.xlsx"
+
+      - name: Fusionner les Excel LesJeudis des 4 groupes
+        id: stats_lesjeudis
+        run: python -m veille.fusion resultats-bruts suivi_lesjeudis_MASTER.xlsx "suivi_lesjeudis_*.xlsx"
 
       - name: Uploader l'Excel Master
         uses: actions/upload-artifact@v4
@@ -188,6 +202,8 @@ jobs:
           name: veille-devsecops-MASTER-${{ github.run_id }}
           path: |
             suivi_candidatures_MASTER.xlsx
+            suivi_stages_MASTER.xlsx
+            suivi_lesjeudis_MASTER.xlsx
             resultats-bruts
           retention-days: 30
           if-no-files-found: warn
@@ -204,11 +220,14 @@ jobs:
           subject: ${{ needs.veille.result == 'success' && '✅ Veille DevSecOps - Run terminé' || '⚠️ Veille DevSecOps - Run terminé avec erreurs' }}
           body: |
             Résultat des 4 groupes (secu / cloud-devops / infra-sre / dev) : ${{ needs.veille.result }}
-            Offres au total dans le Master (cumul) : ${{ steps.stats.outputs.total }}
-            Meilleure offre du Master : ${{ steps.stats.outputs.resume }}
+            Offres d'alternance au total dans le Master (cumul) : ${{ steps.stats.outputs.total }}
+            Meilleure offre d'alternance du Master : ${{ steps.stats.outputs.resume }}
+            Offres de stage au total dans le Master (cumul) : ${{ steps.stats_stage.outputs.total }}
+            Meilleure offre de stage du Master : ${{ steps.stats_stage.outputs.resume }}
+            Offres LesJeudis au total dans le Master (alternance + stage, sans analyse IA) : ${{ steps.stats_lesjeudis.outputs.total }}
 
             Entonnoir du run (où disparaissent les offres) :
             ${{ steps.stats.outputs.bilan }}
 
             Détails : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          attachments: suivi_candidatures_MASTER.xlsx
+          attachments: suivi_candidatures_MASTER.xlsx,suivi_stages_MASTER.xlsx,suivi_lesjeudis_MASTER.xlsx

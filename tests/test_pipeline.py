@@ -45,6 +45,13 @@ def test_passe_les_filtres_scraping_exige_contrat():
     assert passe_les_filtres(avec_contrat) is True
 
 
+def test_passe_les_filtres_stage_exige_le_mot_stage():
+    alternance = OffreCandidate(source="s", url="u", texte_ia="Poste DevOps en alternance", verifier_contrat=True, type_offre="stage")
+    stage = OffreCandidate(source="s", url="u", texte_ia="Stage DevOps de 6 mois", verifier_contrat=True, type_offre="stage")
+    assert passe_les_filtres(alternance) is False
+    assert passe_les_filtres(stage) is True
+
+
 def test_passe_les_filtres_code_postal_ne_contourne_pas_les_ecoles():
     offre = OffreCandidate(source="FT", url="u", texte_ia="Formation CESI en alternance", logistique_validee=True)
     assert passe_les_filtres(offre) is False
@@ -140,6 +147,25 @@ def test_offres_triees_par_note(pipeline_isole, monkeypatch):
     pipeline.traiter(OffreCandidate(source="FT", url="fort", texte_ia="Alternance SecOps à Metz. Splunk, SIEM, EDR, réponse à incident, durcissement Linux."))
 
     assert [cle for cle, _ in pipeline.offres_triees()] == ["DevSecOps - fort", "DevSecOps - faible"]
+
+
+def test_offres_triees_filtre_par_type_offre(pipeline_isole, monkeypatch):
+    pipeline, _ = pipeline_isole
+
+    def analyser(texte, url):
+        analyse = analyse_factice(texte, url)
+        analyse["nom_entreprise"] = url
+        return analyse
+
+    monkeypatch.setattr(module_pipeline, "analyser_technique_ia", analyser)
+    pipeline.traiter(OffreCandidate(source="FT", url="alternance", texte_ia=TEXTE_NANCY, type_offre="alternance"))
+    pipeline.traiter(OffreCandidate(
+        source="FT", url="stage", texte_ia="Stage DevSecOps à Nancy. Docker, Kubernetes.", type_offre="stage",
+    ))
+
+    assert [cle for cle, _ in pipeline.offres_triees("alternance")] == ["DevSecOps - alternance"]
+    assert [cle for cle, _ in pipeline.offres_triees("stage")] == ["DevSecOps - stage"]
+    assert len(pipeline.offres_triees()) == 2
 
 
 def test_motif_rejet_donne_la_premiere_raison():

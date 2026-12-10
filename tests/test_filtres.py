@@ -6,6 +6,7 @@ from veille.core.filtres import (
     filtre_logistique,
     filtre_secteur_public,
     filtre_type_contrat,
+    filtre_type_stage,
 )
 
 
@@ -78,6 +79,18 @@ def test_filtre_ecole_concurrente(texte, attendu):
 ])
 def test_filtre_type_contrat(texte, attendu):
     assert filtre_type_contrat(texte) is attendu
+
+
+@pytest.mark.parametrize("texte, attendu", [
+    ("Recherche un stage de fin d'études de 6 mois", True),
+    ("Poste ouvert aux stagiaires", True),
+    ("Contrat en alternance de 24 mois", False),
+    ("CDI temps plein", False),
+    ("", False),
+    (None, False),
+])
+def test_filtre_type_stage(texte, attendu):
+    assert filtre_type_stage(texte) is attendu
 
 
 @pytest.mark.parametrize("texte, attendu", [

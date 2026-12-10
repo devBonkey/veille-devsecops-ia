@@ -19,6 +19,10 @@ bilan_run.json
 bilan_run_*.json
 suivi_candidatures.xlsx
 suivi_candidatures_*.xlsx
+suivi_stages.xlsx
+suivi_stages_*.xlsx
+suivi_lesjeudis.xlsx
+suivi_lesjeudis_*.xlsx
 resultats-bruts/
 Historique/
 debug_screenshots/

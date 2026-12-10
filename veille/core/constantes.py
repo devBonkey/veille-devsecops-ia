@@ -12,7 +12,10 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrom
 
 NOM_FEUILLE = "Suivi"
 FICHIER_MASTER = "suivi_candidatures_MASTER.xlsx"
+FICHIER_MASTER_STAGE = "suivi_stages_MASTER.xlsx"
+FICHIER_MASTER_LESJEUDIS = "suivi_lesjeudis_MASTER.xlsx"
 COL_DATE = "Date d'ajout"
+COL_TYPE_OFFRE = "Type d'offre"
 COL_ENTREPRISE = "Entreprise"
 COL_TITRE = "Titre du Poste"
 COL_SCORE = "Score Technique"

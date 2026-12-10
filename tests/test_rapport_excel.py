@@ -6,7 +6,8 @@ from openpyxl import load_workbook
 
 from veille.core.constantes import (
     COL_A_DECOUVRIR, COL_AJUSTEMENT, COL_CV_ATS, COL_CV_DESIGN, COL_DATE, COL_ENTREPRISE, COL_LETTRE, COL_LIEN,
-    COL_LINKEDIN, COL_NOTES, COL_POINTS_FORTS, COL_SCORE, COL_SCORE_INITIAL, COL_STATUT, COL_TITRE, COL_VERDICT,
+    COL_LINKEDIN, COL_NOTES, COL_POINTS_FORTS, COL_SCORE, COL_SCORE_INITIAL, COL_STATUT, COL_TITRE, COL_TYPE_OFFRE,
+    COL_VERDICT,
 )
 from veille.sortie import rapport_excel
 
@@ -117,6 +118,34 @@ def test_excel_rien_a_ecrire(sorties, capsys):
     rapport_excel.generer_excel([])
     assert not os.path.exists(rapport_excel.FICHIER_EXCEL)
     assert "Aucune donnée" in capsys.readouterr().out
+
+
+def test_excel_lesjeudis_cree_puis_dedup_par_lien(sorties, capsys):
+    chemin = str(sorties / "lesjeudis.xlsx")
+    lignes = [
+        {"type_offre": "stage", "entreprise": "ACME", "titre": "Stage DevOps", "lien": "https://lesjeudis.com/offers/a"},
+    ]
+    rapport_excel.generer_excel_lesjeudis(lignes, chemin)
+
+    df = pd.read_excel(chemin)
+    assert list(df.columns) == [COL_DATE, COL_TYPE_OFFRE, COL_ENTREPRISE, COL_TITRE, COL_LIEN]
+    assert df.loc[0, COL_TYPE_OFFRE] == "stage" and df.loc[0, COL_ENTREPRISE] == "ACME"
+
+    lignes_suivantes = lignes + [
+        {"type_offre": "alternance", "entreprise": "Globex", "titre": "Alternance SecOps", "lien": "https://lesjeudis.com/offers/b"},
+    ]
+    rapport_excel.generer_excel_lesjeudis(lignes_suivantes, chemin)
+
+    df2 = pd.read_excel(chemin)
+    assert list(df2[COL_LIEN]) == ["https://lesjeudis.com/offers/a", "https://lesjeudis.com/offers/b"]
+    assert "1 nouvelle(s) offre(s), 2 au total" in capsys.readouterr().out
+
+
+def test_excel_lesjeudis_rien_a_ecrire(tmp_path, capsys):
+    chemin = str(tmp_path / "lesjeudis.xlsx")
+    rapport_excel.generer_excel_lesjeudis([], chemin)
+    assert not os.path.exists(chemin)
+    assert "Aucune offre LesJeudis" in capsys.readouterr().out
 
 
 def test_revalider_sans_colonnes_utiles():
