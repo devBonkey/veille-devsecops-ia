@@ -27,18 +27,9 @@ SOURCES_TEMPLATES = [
 ]
 
 SOURCES_TEMPLATES_STAGE = [
-    {
-        "nom": "HelloWork Stage - Nancy & Alentours",
-        "url_template": "https://www.hellowork.com/fr-fr/emploi/recherche.html?k={mot}&l={loc}&ray=20&c=Stage&st=date",
-        "aimant_css": 'a[href*="/emplois/"]',
-        "domaine": "https://www.hellowork.com",
-    },
-    {
-        "nom": "HelloWork Stage - Full Remote",
-        "url_template": "https://www.hellowork.com/fr-fr/emploi/recherche.html?k={mot}&ray=all&mode_travail=full_remote&c=Stage&st=date",
-        "aimant_css": 'a[href*="/emplois/"]',
-        "domaine": "https://www.hellowork.com",
-    },
+    # Un seul template (France entière) plutôt que les 3 variantes de l'alternance : le filtre
+    # géographique est désactivé (candidat disponible partout en France), et tripler le scraping
+    # Playwright pour le stage a fait dépasser le timeout CI de 30 min (voir historique Git).
     {
         "nom": "HelloWork Stage - France entière",
         "url_template": "https://www.hellowork.com/fr-fr/emploi/recherche.html?k={mot}&ray=all&c=Stage&st=date",

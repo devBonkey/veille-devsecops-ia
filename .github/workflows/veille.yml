@@ -65,7 +65,7 @@ jobs:
           - groupe_id: dev
             mots_cles: "Développeur Web,Développeur Fullstack,Développeur Mobile Flutter,Développeur Mobile,Développeur Logiciel"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout du dépôt
         uses: actions/checkout@v4
